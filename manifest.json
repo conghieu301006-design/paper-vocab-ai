@@ -1,0 +1,17 @@
+{
+  "name": "PaperVocab AI — Đọc Bài Báo & Dịch Chuyên Ngành",
+  "short_name": "PaperVocab AI",
+  "description": "Đọc bài báo khoa học PDF, dịch từ vựng theo ngữ cảnh chuyên ngành bằng Gemini AI và xuất Flashcard CSV.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#4f46e5" />
+  <title>PaperVocab AI — Đọc Bài Báo Khoa Học, Highlight, Note & Dịch AI</title>
+
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+
+  <!-- TailwindCSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- PDF.js v3.11.174 Viewer CSS -->
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css"
+  />
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="./style.css?v=9" />
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col selection:bg-indigo-200 selection:text-indigo-950">
+
+  <!-- STICKY HEADER -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      
+      <!-- Trái: Thương hiệu + Mở PDF + Tủ tài liệu + Tên file & Chủ đề -->
+      <div class="flex items-center gap-2 min-w-0 flex-1">
+        <div class="flex items-center gap-2 shrink-0">
+          <img src="./icon.svg" alt="PV" class="w-8 h-8 rounded-lg shadow-sm" />
+          <div class="hidden xl:block">
+            <h1 class="text-sm font-bold text-slate-900 leading-tight">PaperVocab AI</h1>
+            <p class="text-[10px] text-slate-500 leading-tight">Reader • Highlight • AI Vocab</p>
+          </div>
+        </div>
+
+        <div class="h-6 w-px bg-slate-200 hidden xl:block"></div>
+
+        <!-- Nút Mở PDF mới -->
+        <label
+          for="pdf-file-input"
+          class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-semibold shadow-sm transition shrink-0"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span>Mở PDF</span>
+          <input id="pdf-file-input" type="file" accept=".pdf,application/pdf" class="hidden" />
+        </label>
+
+        <!-- Nút Tủ tài liệu đã lưu -->
+        <button
+          id="open-library-btn"
+          type="button"
+          title="Mở lại các file PDF đã từng đọc (kèm toàn bộ Highlight, Note và từ đã dịch)"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition shrink-0"
+        >
+          <span>Tủ PDF</span>
+          <span
+            id="library-count-badge"
+            class="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200 text-slate-700 font-bold tabular-nums"
+          >
+            0
+          </span>
+        </button>
+
+        <!-- Tên file + Badges -->
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span
+            id="current-filename"
+            class="text-xs font-medium text-slate-600 truncate max-w-[120px] md:max-w-[180px]"
+            title="Chưa chọn bài báo nào"
+          >
+            Chưa chọn bài báo nào
+          </span>
+
+          <span
+            id="context-loading-badge"
+            class="is-hidden items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200 shrink-0"
+          >
+            <span class="w-2.5 h-2.5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></span>
+            <span>Đang tóm tắt...</span>
+          </span>
+
+          <span
+            id="topic-badge"
+            class="is-hidden items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 truncate max-w-[155px]"
+          >
+            Chủ đề
+          </span>
+        </div>
+      </div>
+
+      <!-- Giữa: Bộ điều khiển Zoom & Số trang -->
+      <div class="flex items-center gap-1 bg-slate-100 px-2 py-1 rounded-lg border border-slate-200 text-xs font-medium text-slate-700">
+        <button
+          id="zoom-out-btn"
+          type="button"
+          disabled
+          title="Thu nhỏ"
+          class="w-6 h-6 rounded hover:bg-white disabled:opacity-40 flex items-center justify-center font-bold text-sm transition"
+        >
+          −
+        </button>
+        <span id="zoom-level" class="min-w-[42px] text-center tabular-nums font-semibold">130%</span>
+        <button
+          id="zoom-in-btn"
+          type="button"
+          disabled
+          title="Phóng to"
+          class="w-6 h-6 rounded hover:bg-white disabled:opacity-40 flex items-center justify-center font-bold text-sm transition"
+        >
+          +
+        </button>
+
+        <div class="h-4 w-px bg-slate-300 mx-0.5"></div>
+
+        <span class="px-1 tabular-nums text-slate-600 flex items-center gap-0.5">
+          <input
+            id="current-page"
+            type="number"
+            min="1"
+            value="0"
+            disabled
+            title="Trang đang đọc (nhập số trang và nhấn Enter để nhảy nhanh)"
+            class="w-9 text-center font-bold text-slate-900 bg-transparent hover:bg-white focus:bg-white rounded px-0.5 py-0.2 focus:outline-none focus:ring-1 focus:ring-indigo-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          />/<span id="total-pages">0</span>
+        </span>
+      </div>
+
+      <!-- Phải: Xuất PDF kèm Note, Ngữ cảnh, Sổ từ + CSV, Cài App, API Key & Hướng dẫn -->
+      <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+        <button
+          id="export-annotated-pdf-btn"
+          type="button"
+          disabled
+          title="Tải xuống file PDF đã gắn toàn bộ màu Highlight và Ghi chú"
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition border border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Tải PDF + Note</span>
+          <span
+            id="annot-count-badge"
+            class="is-hidden px-1.5 py-0.1 rounded-full text-[10px] bg-white/25 text-white font-bold tabular-nums"
+          >
+            0
+          </span>
+        </button>
+
+        <button
+          id="toggle-context-btn"
+          type="button"
+          title="Xem hoặc chỉnh sửa ngữ cảnh chuyên ngành"
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition"
+        >
+          <span>Ngữ cảnh</span>
+        </button>
+
+        <button
+          id="open-vocab-drawer-btn"
+          type="button"
+          title="Xem sổ từ vựng đã lưu và tải file CSV"
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition"
+        >
+          <span>Sổ từ</span>
+          <span
+            id="vocab-count-badge"
+            class="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200 text-slate-700 font-bold tabular-nums"
+          >
+            0
+          </span>
+        </button>
+
+        <button
+          id="download-csv-btn"
+          type="button"
+          disabled
+          title="Lưu ít nhất 1 từ vựng để tải file CSV"
+          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition border border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"
+        >
+          <span>.CSV</span>
+        </button>
+
+        <button
+          id="install-pwa-btn"
+          type="button"
+          title="Cài đặt thành ứng dụng độc lập trên máy tính"
+          class="is-hidden items-center gap-1 px-2.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-sm transition"
+        >
+          <span>Cài App</span>
+        </button>
+
+        <button
+          id="open-drive-btn"
+          type="button"
+          title="Đăng nhập Google & Đồng bộ vào thư mục PaperVocab trên Google Drive"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
+        >
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v2.98h3.88c2.27-2.09 3.54-5.17 3.54-8.8z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-2.98c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.31c-.24-.72-.38-1.49-.38-2.31s.14-1.59.38-2.31V6.6H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.4l3.99-3.09z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.6l3.99 3.09c.95-2.85 3.6-4.94 6.72-4.94z"/>
+          </svg>
+          <span id="drive-btn-label">Đăng nhập</span>
+          <span id="drive-sync-dot" class="is-hidden w-2 h-2 rounded-full bg-emerald-500"></span>
+        </button>
+
+        <button
+          id="open-apikey-btn"
+          type="button"
+          title="Cài đặt Gemini API Key cá nhân"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+        >
+          <span id="apikey-status-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span>API Key</span>
+        </button>
+
+        <button
+          id="open-help-btn"
+          type="button"
+          title="Xem hướng dẫn sử dụng nhanh"
+          class="w-7 h-7 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold flex items-center justify-center transition"
+        >
+          ?
+        </button>
+      </div>
+    </div>
+
+    <!-- PANEL THU GỌN: XEM / SỬA NGỮ CẢNH AI -->
+    <div id="context-panel" class="is-hidden border-t border-slate-200 bg-slate-50/95 px-4 py-3">
+      <div class="max-w-5xl mx-auto space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-slate-700">
+            Ngữ cảnh chuyên ngành dùng để dịch từ vựng (có thể chỉnh sửa thủ công):
+          </span>
+          <span id="context-status-msg" class="is-hidden text-xs text-emerald-600 font-medium">
+            Đã cập nhật ngữ cảnh ✓
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label for="topic-name-input" class="block text-[11px] font-medium text-slate-500 mb-1">
+              Tên chủ đề (hiển thị)
+            </label>
+            <input
+              id="topic-name-input"
+              type="text"
+              placeholder="Ví dụ: Học sâu, Kinh tế lượng..."
+              class="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+
+          <div>
+            <label for="topic-slug-input" class="block text-[11px] font-medium text-slate-500 mb-1">
+              Tên bộ Flashcard CSV (`{slug}.csv`)
+            </label>
+            <input
+              id="topic-slug-input"
+              type="text"
+              value="general"
+              placeholder="Ví dụ: deep_learning"
+              class="w-full px-2.5 py-1.5 text-xs font-mono rounded-md border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+
+          <div class="flex items-end">
+            <button
+              id="save-context-btn"
+              type="button"
+              class="w-full md:w-auto px-3.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium transition"
+            >
+              Áp dụng thay đổi
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label for="paper-context-input" class="block text-[11px] font-medium text-slate-500 mb-1">
+            Tóm tắt ngữ cảnh bài báo (tự động trích xuất từ trang 1–2)
+          </label>
+          <textarea
+            id="paper-context-input"
+            rows="2"
+            placeholder="Mở một bài báo PDF để tự động trích xuất Title, Abstract & Keywords..."
+            class="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed"
+          ></textarea>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- THÔNG BÁO NHANH -->
+  <div id="global-alert" class="is-hidden bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-900">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-3">
+      <span id="global-alert-text"></span>
+      <button id="close-alert-btn" type="button" class="text-amber-700 hover:text-amber-950 font-bold px-1">✕</button>
+    </div>
+  </div>
+
+  <!-- KHUNG ĐỌC PDF CHÍNH -->
+  <main id="dropzone-area" class="flex-1 relative overflow-y-auto px-3 sm:px-6 py-6">
+    <!-- Lớp phủ kéo thả PDF -->
+    <div
+      id="drag-overlay"
+      class="is-hidden fixed inset-0 z-40 bg-indigo-900/30 backdrop-blur-[2px] items-center justify-center pointer-events-none"
+    >
+      <div class="bg-white px-8 py-6 rounded-2xl shadow-xl border-2 border-dashed border-indigo-500 text-center">
+        <p class="text-base font-bold text-indigo-700">Thả file PDF vào đây để mở & tự động lưu vào Tủ sách</p>
+        <p class="text-xs text-slate-500 mt-1">Bôi đen để dịch AI, tô màu Highlight hoặc gắn Note trực tiếp</p>
+      </div>
+    </div>
+
+    <!-- Màn hình chào mừng + Danh sách PDF đã mở gần đây -->
+    <div id="empty-state" class="max-w-3xl mx-auto my-8 space-y-6">
+      <div class="bg-white rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center shadow-sm">
+        <img src="./icon.svg" alt="PaperVocab AI" class="w-14 h-14 mx-auto mb-3 rounded-2xl shadow-sm" />
+        <h2 class="text-lg font-bold text-slate-800">Đọc bài báo khoa học, Highlight, Ghi chú & Dịch AI</h2>
+        <p class="text-xs text-slate-500 mt-2 leading-relaxed max-w-lg mx-auto">
+          Kéo thả file <code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-700">.pdf</code> vào đây hoặc bấm nút bên dưới.
+          Mọi file PDF đã mở, từ đã dịch, màu Highlight và Ghi chú đều được <strong>tự động lưu ngay trên trình duyệt của bạn</strong>.
+        </p>
+        <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+          <label
+            for="pdf-file-input"
+            class="cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow transition"
+          >
+            <span>Chọn file PDF từ máy tính</span>
+          </label>
+          <button
+            id="empty-open-help-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
+          >
+            <span>Hướng dẫn lấy API Key & Cách dùng</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Khung Tủ tài liệu gần đây hiện ngay trên trang chủ -->
+      <div id="recent-papers-section" class="is-hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-800">Tài liệu đã mở gần đây (bấm để đọc tiếp ngay)</h3>
+          <span class="text-[11px] text-slate-400">Đã lưu kèm Highlight, Note & từ đã dịch</span>
+        </div>
+        <div id="recent-papers-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+    </div>
+
+    <!-- Các trang PDF -->
+    <div id="pdf-pages-container" class="is-hidden flex-col items-center gap-5 pb-16"></div>
+  </main>
+
+  <!-- THẺ XEM NHANH GHI CHÚ KHI RÊ CHUỘT (HÌNH CHỮ NHẬT CỐ ĐỊNH + THANH CUỘN CHO ĐOẠN DÀI) -->
+  <div
+    id="note-hover-card"
+    class="is-hidden fixed z-40 w-[330px] max-w-[calc(100vw-24px)] max-h-[min(340px,calc(100vh-24px))] bg-slate-900/95 text-white rounded-xl shadow-2xl p-3 pointer-events-auto border border-slate-700 flex flex-col gap-2"
+  >
+    <div class="flex items-center justify-between gap-2 shrink-0">
+      <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-300">Ghi chú bài báo</span>
+      <span class="text-[10px] text-slate-400">Lăn chuột để cuộn • Bấm vào khung để sửa</span>
+    </div>
+    <!-- Box trích dẫn gốc có thanh cuộn -->
+    <div class="pv-scroll-box pv-dark-scroll max-h-[68px] rounded-md bg-slate-800/80 border-l-2 border-indigo-400 px-2.5 py-1.5 shrink-0">
+      <p id="hover-note-quote" class="text-[11px] text-slate-300 italic leading-relaxed break-words"></p>
+    </div>
+    <!-- Box nội dung Note có thanh cuộn -->
+    <div class="pv-scroll-box pv-dark-scroll max-h-[180px] rounded-md bg-slate-800/40 px-2.5 py-2 border border-slate-700/80">
+      <p id="hover-note-content" class="text-xs text-white leading-relaxed whitespace-pre-wrap break-words"></p>
+    </div>
+  </div>
+
+  <!-- FLOATING POPOVER HÌNH CHỮ NHẬT LỚN & KÉO TO/NHỎ TÙY Ý: TÁCH RIÊNG CÁC BOX CÓ THANH KÉO ĐỘC LẬP -->
+  <div
+    id="vocab-popover"
+    role="dialog"
+    aria-live="polite"
+    style="width: 500px; height: 470px;"
+    class="is-hidden fixed z-50 min-w-[340px] min-h-[360px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-20px)] bg-white rounded-xl shadow-2xl border border-slate-200/95 p-4 text-left flex flex-col gap-2.5 overflow-hidden"
+  >
+    <!-- Header chung làm tay cầm kéo di chuyển cả khung dịch -->
+    <div id="popover-drag-header" title="Giữ chuột kéo để di chuyển khung dịch sang vị trí khác" class="flex items-center justify-between gap-2 shrink-0 select-none pb-1 border-b border-slate-100">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <span class="text-slate-400 text-xs leading-none" aria-hidden="true">⋮⋮</span>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tra cứu & Ghi chú</span>
+        <span
+          id="res-pos"
+          class="is-hidden px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide bg-indigo-50 text-indigo-700 border border-indigo-100"
+        ></span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="hidden sm:inline text-[10px] text-slate-400">Kéo thanh này để di chuyển</span>
+        <button
+          id="popover-reset-pos-btn"
+          type="button"
+          title="Đưa khung dịch về chế độ tự bám theo chữ vừa bôi đen"
+          class="is-hidden text-slate-400 hover:text-indigo-600 text-xs font-bold px-1 rounded transition"
+        >
+          ↺
+        </button>
+        <button id="popover-close-btn" type="button" title="Đóng (Esc)" class="text-slate-400 hover:text-slate-700 text-xs font-bold px-1">
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <!-- BOX 1 (CÓ THANH KÉO RIÊNG): NỘI DUNG CẦN DỊCH / ĐOẠN ĐANG CHỌN -->
+    <div class="shrink-0 space-y-1">
+      <span class="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+        Nội dung đang chọn
+      </span>
+      <div id="source-scroll-wrap" class="pv-scroll-box h-[72px] rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+        <p id="source-selection-box" class="text-xs font-medium text-slate-800 leading-relaxed whitespace-pre-wrap break-words"></p>
+      </div>
+    </div>
+
+    <!-- PHẦN KẾT QUẢ AI (TỰ GIÃN LINH HOẠT THEO KÍCH THƯỚC TAB KHI KÉO TO) -->
+    <div class="flex-1 min-h-0 flex flex-col gap-1.5">
+      <div class="flex items-center justify-between gap-2 shrink-0">
+        <span class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+          Bản dịch theo ngữ cảnh AI
+        </span>
+        <span id="res-topic-hint" class="text-[10px] text-slate-400 truncate font-mono"></span>
+      </div>
+
+      <!-- Trạng thái A: Đang tải dịch AI -->
+      <div id="popover-loading" class="flex-1 min-h-[110px] rounded-lg border border-indigo-100 bg-indigo-50/40 px-3 flex items-center justify-center gap-2.5">
+        <span class="w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0"></span>
+        <p id="popover-loading-word" class="text-xs font-medium text-indigo-800 truncate">Đang dịch đầy đủ theo chuyên ngành...</p>
+      </div>
+
+      <!-- Trạng thái B: Chế độ đoạn dài (> 250 ký tự) - chờ bấm nút dịch -->
+      <div id="popover-long-selection" class="is-hidden flex-1 min-h-[110px] rounded-lg border border-dashed border-slate-300 bg-slate-50/60 p-3 flex flex-col items-center justify-center text-center gap-2">
+        <p id="long-selection-preview" class="text-[11px] text-slate-500">
+          Đoạn văn dài — không tự dịch để tiết kiệm lượt AI. Bạn có thể tô Highlight, gắn Note hoặc bấm nút dưới để dịch trọn đoạn.
+        </p>
+        <button
+          id="translate-long-btn"
+          type="button"
+          class="py-1.5 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition"
+        >
+          Dịch đầy đủ đoạn văn này
+        </button>
+      </div>
+
+      <!-- Trạng thái C: Lỗi dịch AI -->
+      <div id="popover-error" class="is-hidden flex-1 min-h-[110px] pv-scroll-box rounded-lg border border-rose-200 bg-rose-50/60 p-2.5 space-y-1.5">
+        <p class="text-xs font-semibold text-rose-600">Chưa thể dịch tự động</p>
+        <p id="popover-error-msg" class="text-xs text-slate-600 leading-relaxed"></p>
+        <button
+          id="popover-config-key-btn"
+          type="button"
+          class="is-hidden px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition"
+        >
+          Cài đặt Gemini API Key
+        </button>
+      </div>
+
+      <!-- Trạng thái D: KẾT QUẢ TÁCH RIÊNG 2 BOX (BOX BẢN DỊCH TỰ GIÃN KHI KÉO TO + BOX GIẢI THÍCH NGẮN GỌN) -->
+      <div id="popover-result" class="is-hidden flex-1 min-h-0 flex flex-col gap-1.5">
+        <span id="res-word" class="sr-only"></span>
+
+        <!-- BOX 2 (TỰ GIÃN THEO CHIỀU CAO TAB + CÓ THANH KÉO RIÊNG): BẢN DỊCH TIẾNG VIỆT ĐẦY ĐỦ -->
+        <div id="result-scroll-wrap" class="pv-scroll-box flex-1 min-h-[90px] rounded-lg border border-indigo-200/80 bg-indigo-50/40 px-3 py-2">
+          <p id="res-meaning" class="text-[13px] font-bold text-indigo-950 leading-relaxed whitespace-pre-wrap break-words"></p>
+        </div>
+
+        <!-- BOX 3 (CÓ THANH KÉO RIÊNG): GIẢI THÍCH NGỮ CẢNH NGẮN GỌN -->
+        <div class="shrink-0 space-y-0.5">
+          <span class="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+            Giải thích ngữ cảnh
+          </span>
+          <div id="explanation-scroll-wrap" class="pv-scroll-box h-[56px] rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+            <p id="res-explanation" class="text-[11px] text-slate-600 leading-relaxed whitespace-pre-wrap break-words"></p>
+          </div>
+        </div>
+
+        <div class="shrink-0 flex items-center justify-end pt-0.5">
+          <button
+            id="save-vocab-btn"
+            type="button"
+            class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition"
+          >
+            <span>+ Lưu vào Flashcard</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PHẦN 3: THANH CÔNG CỤ HIGHLIGHT MÀU & KHUNG NOTE CÓ THANH KÉO RIÊNG -->
+    <div id="popover-annot-bar" class="pt-2 border-t border-slate-200 space-y-2 shrink-0">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] font-semibold text-slate-500 mr-0.5">Kiểu:</span>
+          <button
+            type="button"
+            data-hl-color="none"
+            title="Chỉ đóng khung viền mỏng (không tô màu nền)"
+            class="hl-color-btn w-5 h-5 rounded-md bg-white border border-indigo-400 text-[10px] text-indigo-600 font-bold flex items-center justify-center hover:scale-110 transition"
+          >□</button>
+          <button
+            type="button"
+            data-hl-color="yellow"
+            title="Tô nền màu Vàng"
+            class="hl-color-btn w-5 h-5 rounded-full bg-yellow-300 border-2 border-yellow-500/40 hover:scale-110 transition"
+          ></button>
+          <button
+            type="button"
+            data-hl-color="green"
+            title="Tô màu Xanh lá"
+            class="hl-color-btn w-5 h-5 rounded-full bg-green-300 border-2 border-green-500/40 hover:scale-110 transition"
+          ></button>
+          <button
+            type="button"
+            data-hl-color="blue"
+            title="Tô màu Xanh dương"
+            class="hl-color-btn w-5 h-5 rounded-full bg-blue-300 border-2 border-blue-500/40 hover:scale-110 transition"
+          ></button>
+          <button
+            type="button"
+            data-hl-color="pink"
+            title="Tô màu Hồng"
+            class="hl-color-btn w-5 h-5 rounded-full bg-pink-300 border-2 border-pink-500/40 hover:scale-110 transition"
+          ></button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button
+            id="toggle-note-editor-btn"
+            type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold transition"
+          >
+            <span>📝 Gắn Note</span>
+          </button>
+          <button
+            id="delete-annot-btn"
+            type="button"
+            class="is-hidden px-2 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[11px] font-semibold transition"
+          >
+            Xóa
+          </button>
+        </div>
+      </div>
+
+      <!-- Khung soạn Ghi chú cố định chiều cao + có thanh kéo lên xuống -->
+      <div id="note-editor-box" class="is-hidden space-y-1.5 pt-0.5">
+        <textarea
+          id="annot-note-input"
+          placeholder="Nhập ghi chú cho từ/đoạn này (dài bao nhiêu cũng tự có thanh cuộn)..."
+          class="pv-scroll-box w-full h-[80px] resize-none px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed"
+        ></textarea>
+        <div class="flex items-center justify-between gap-2">
+          <button
+            id="fill-ai-meaning-to-note-btn"
+            type="button"
+            class="is-hidden text-[11px] text-indigo-600 hover:underline font-medium"
+          >
+            + Chèn nhanh bản dịch AI vào Note
+          </button>
+          <button
+            id="save-annot-note-btn"
+            type="button"
+            class="ml-auto px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition"
+          >
+            Lưu Note lên PDF
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tay cầm kéo to/nhỏ tùy ý ở góc dưới-phải -->
+    <div
+      id="popover-resize-handle"
+      title="Kéo để thay đổi kích thước khung dịch"
+      class="pv-resize-handle"
+    >
+      <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
+        <path d="M10 1L1 10M10 5L5 10M10 9L9 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- MODAL 1: CÀI ĐẶT GEMINI API KEY -->
+  <div
+    id="apikey-modal"
+    class="is-hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] items-center justify-center p-4"
+  >
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4 border border-slate-200">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Cài đặt Gemini API Key miễn phí</h3>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Mỗi người dùng sử dụng khóa miễn phí riêng, chỉ lưu trong trình duyệt trên máy bạn.
+          </p>
+        </div>
+        <button id="close-apikey-modal-btn" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-sm px-1">
+          ✕
+        </button>
+      </div>
+
+      <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3 text-xs text-slate-700 space-y-1.5">
+        <p class="font-semibold text-indigo-900">Cách lấy mã miễn phí trong 30 giây:</p>
+        <ol class="list-decimal list-inside space-y-1 text-slate-600">
+          <li>
+            Mở trang
+            <a
+              href="https://aistudio.google.com/apikey"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-indigo-600 font-semibold underline hover:text-indigo-800"
+            >Google AI Studio (aistudio.google.com/apikey)</a>
+            và đăng nhập Gmail.
+          </li>
+          <li>Bấm nút <strong>"Create API key"</strong> (Tạo khóa API).</li>
+          <li>Sao chép chuỗi khóa được cấp (ví dụ <code class="bg-white px-1 rounded">AQ.Ab8...</code> hoặc <code class="bg-white px-1 rounded">AIza...</code>) và dán vào ô dưới đây.</li>
+        </ol>
+      </div>
+
+      <div>
+        <label for="apikey-input" class="block text-xs font-semibold text-slate-700 mb-1">
+          Mã Gemini API Key của bạn
+        </label>
+        <input
+          id="apikey-input"
+          type="password"
+          autocomplete="off"
+          placeholder="Dán mã khóa vào đây (ví dụ: AQ.Ab8...)"
+          class="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+        <div class="mt-1.5 flex items-center justify-between">
+          <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer">
+            <input id="toggle-show-key" type="checkbox" class="rounded" />
+            <span>Hiện ký tự mã Key</span>
+          </label>
+          <button id="clear-apikey-btn" type="button" class="text-[11px] text-rose-600 hover:underline">
+            Xóa Key khỏi máy
+          </button>
+        </div>
+      </div>
+
+      <p id="apikey-test-msg" class="is-hidden text-xs font-medium rounded-lg px-3 py-2"></p>
+
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button
+          id="test-apikey-btn"
+          type="button"
+          class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
+        >
+          Kiểm tra kết nối
+        </button>
+        <button
+          id="save-apikey-btn"
+          type="button"
+          class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition"
+        >
+          Lưu & Bắt đầu dùng
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: SỔ TỪ VỰNG ĐÃ LƯU -->
+  <div
+    id="vocab-modal"
+    class="is-hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] items-center justify-center p-4"
+  >
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[82vh] flex flex-col border border-slate-200">
+      <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h3 class="text-sm font-bold text-slate-900">Sổ từ vựng Flashcard</h3>
+          <select
+            id="vocab-topic-selector"
+            class="text-xs font-mono border border-slate-300 rounded-md px-2 py-1 bg-slate-50"
+          ></select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            id="modal-download-csv-btn"
+            type="button"
+            class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+          >
+            Tải file .CSV (Excel / Anki)
+          </button>
+          <button id="close-vocab-modal-btn" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-sm px-1.5">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <div id="vocab-list-body" class="flex-1 overflow-y-auto p-4 space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: TỦ TÀI LIỆU PDF ĐÃ MỞ (INDEXEDDB LIBRARY) -->
+  <div
+    id="library-modal"
+    class="is-hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] items-center justify-center p-4"
+  >
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[82vh] flex flex-col border border-slate-200">
+      <div class="p-4 border-b border-slate-200 flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Tủ tài liệu PDF đã lưu trên máy</h3>
+          <p class="text-[11px] text-slate-500">
+            Mở lại tức thì kèm nguyên vẹn màu Highlight, Ghi chú và những từ AI đã từng dịch.
+          </p>
+        </div>
+        <button id="close-library-modal-btn" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-sm px-1.5">
+          ✕
+        </button>
+      </div>
+
+      <div id="library-list-body" class="flex-1 overflow-y-auto p-4 space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: HƯỚNG DẪN NHANH CHO NGƯỜI MỚI -->
+  <div
+    id="help-modal"
+    class="is-hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] items-center justify-center p-4"
+  >
+    <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[85vh] overflow-y-auto p-5 space-y-4 border border-slate-200 text-xs leading-relaxed text-slate-600">
+      <div class="flex items-start justify-between gap-3">
+        <h3 class="text-base font-bold text-slate-900">Hướng dẫn sử dụng PaperVocab AI</h3>
+        <button id="close-help-modal-btn" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-sm px-1">
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-1.5">
+        <h4 class="font-bold text-slate-800">1. Cài đặt API Key miễn phí (chỉ làm 1 lần đầu)</h4>
+        <p>
+          Bấm nút <strong>API Key</strong> góc phải trên -> vào
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-indigo-600 underline font-semibold">Google AI Studio</a>
+          bấm <em>Create API key</em> -> dán mã (dạng <code>AQ.Ab8...</code> hoặc <code>AIza...</code>) vào ứng dụng.
+        </p>
+      </div>
+
+      <div class="space-y-1.5">
+        <h4 class="font-bold text-slate-800">2. Tủ sách tự động lưu PDF & Không cần dịch lại từ cũ</h4>
+        <p>
+          Mỗi file PDF bạn mở đều tự động lưu vào <strong>Tủ PDF</strong> ngay trên trình duyệt. Lần sau mở lại chỉ mất 0.1 giây, giữ nguyên trang đang đọc dở và những từ đã từng tra sẽ hiện nghĩa tức thì mà không tốn lượt gọi AI mới.
+        </p>
+      </div>
+
+      <div class="space-y-1.5">
+        <h4 class="font-bold text-slate-800">3. Tô màu Highlight & Gắn mẩu Ghi chú (Note)</h4>
+        <p>
+          Khi bôi đen 1 từ hoặc cả đoạn văn dài, bạn có thể bấm chọn <strong>4 màu Highlight</strong> hoặc bấm <strong>📝 Gắn Note</strong> (có nút chèn nhanh bản dịch AI vào Note). Rê chuột vào ghim Note trên trang giấy sẽ hiện ngay nội dung ở khoảng trống cạnh bên; bấm vào ghim để sửa hoặc xóa.
+        </p>
+      </div>
+
+      <div class="space-y-1.5">
+        <h4 class="font-bold text-slate-800">4. Tải ngược lại file PDF kèm Highlight & Note</h4>
+        <p>
+          Bấm nút <strong>Tải PDF + Note</strong> trên thanh công cụ để xuất ra file <code>.pdf</code> có nhúng sẵn toàn bộ màu tô sáng và Sticky Note tiếng Việt chuẩn Unicode (mở trên Edge, Chrome, Adobe Reader đều xem được đầy đủ).
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: ĐĂNG NHẬP GOOGLE & XIN PHÉP TẠO THƯ MỤC PAPERVOCAB TRÊN DRIVE -->
+  <div
+    id="drive-modal"
+    class="is-hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] items-center justify-center p-4"
+  >
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4 border border-slate-200">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Tài khoản Google & Lưu trữ Drive</h3>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Đồng bộ API Key, Tủ sách PDF, Highlight, Ghi chú & Sổ từ vựng theo tài khoản Google của bạn.
+          </p>
+        </div>
+        <button id="close-drive-modal-btn" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-sm px-1">
+          ✕
+        </button>
+      </div>
+
+      <!-- Khối A: Cấu hình Google Client ID (nếu chủ web chưa nhúng cố định vào app.js) -->
+      <div id="drive-clientid-setup" class="is-hidden bg-amber-50/80 border border-amber-200 rounded-xl p-3 space-y-2 text-xs">
+        <p class="font-semibold text-amber-900">Cấu hình Google OAuth Client ID (dành cho chủ web):</p>
+        <p class="text-amber-800 leading-relaxed">
+          Dán mã <code class="bg-white px-1 rounded">...apps.googleusercontent.com</code> vào đây để dùng ngay (hoặc điền vào biến <code class="bg-white px-1 rounded">DEFAULT_GOOGLE_CLIENT_ID</code> ở đầu file <code>app.js</code> để bạn bè không cần nhập bước này). Xem file <code>HUONG_DAN_TAO_GOOGLE_LOGIN.md</code>.
+        </p>
+        <div class="flex gap-2">
+          <input
+            id="google-clientid-input"
+            type="text"
+            placeholder="123456789-abc...apps.googleusercontent.com"
+            class="flex-1 px-2.5 py-1.5 text-xs font-mono rounded-lg border border-amber-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+          <button
+            id="save-clientid-btn"
+            type="button"
+            class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0"
+          >
+            Lưu mã
+          </button>
+        </div>
+      </div>
+
+      <!-- Khối B: Chưa đăng nhập Google -->
+      <div id="drive-logged-out-view" class="space-y-3">
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 leading-relaxed space-y-1.5">
+          <p class="font-semibold text-slate-800">Quyền riêng tư an toàn tuyệt đối:</p>
+          <p>
+            Ứng dụng sử dụng chuẩn bảo mật <code>drive.file</code> của Google — <strong>chỉ tạo và làm việc bên trong duy nhất thư mục <code>PaperVocab</code></strong> của bạn, hoàn toàn không thể xem bất kỳ tài liệu hay ảnh riêng tư nào khác trên Google Drive.
+          </p>
+        </div>
+
+        <button
+          id="google-login-btn"
+          type="button"
+          class="w-full py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold shadow-sm flex items-center justify-center gap-2.5 transition"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v2.98h3.88c2.27-2.09 3.54-5.17 3.54-8.8z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-2.98c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.31c-.24-.72-.38-1.49-.38-2.31s.14-1.59.38-2.31V6.6H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.4l3.99-3.09z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.6l3.99 3.09c.95-2.85 3.6-4.94 6.72-4.94z"/>
+          </svg>
+          <span>Đăng nhập bằng tài khoản Google</span>
+        </button>
+
+        <div class="text-right">
+          <button id="toggle-clientid-edit-btn" type="button" class="text-[11px] text-slate-400 hover:text-indigo-600 underline">
+            Cài đặt nâng cao (Client ID)
+          </button>
+        </div>
+      </div>
+
+      <!-- Khối C: HỎI XIN PHÉP TẠO THƯ MỤC "PaperVocab" TRÊN GOOGLE DRIVE (Lần đầu đăng nhập) -->
+      <div id="drive-folder-consent-view" class="is-hidden space-y-3 bg-indigo-50/70 border border-indigo-200 rounded-xl p-4 text-xs">
+        <p class="text-sm font-bold text-indigo-950">
+          Tạo thư mục <code class="bg-white px-1.5 py-0.5 rounded border border-indigo-200">PaperVocab</code> trên Google Drive?
+        </p>
+        <p class="text-slate-700 leading-relaxed">
+          Xin chào <strong id="consent-user-email" class="text-indigo-800"></strong>! Tài khoản Drive của bạn hiện chưa có thư mục <strong>PaperVocab</strong>.
+          Bạn có đồng ý tạo thư mục này để ứng dụng tự động lưu các file PDF đã tải lên, Highlight, Ghi chú và API Key không?
+        </p>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button
+            id="decline-folder-btn"
+            type="button"
+            class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition"
+          >
+            Để sau
+          </button>
+          <button
+            id="confirm-create-folder-btn"
+            type="button"
+            class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm transition"
+          >
+            Đồng ý tạo thư mục PaperVocab
+          </button>
+        </div>
+      </div>
+
+      <!-- Khối D: Đã đăng nhập & Đã kết nối thư mục PaperVocab -->
+      <div id="drive-logged-in-view" class="is-hidden space-y-3 text-xs">
+        <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+          <div class="min-w-0">
+            <p id="drive-user-name" class="font-bold text-slate-900 truncate"></p>
+            <p id="drive-user-email" class="text-[11px] text-slate-600 truncate"></p>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white shrink-0">
+            Đã liên kết
+          </span>
+        </div>
+
+        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-slate-700">Thư mục lưu trữ: <code class="text-indigo-700">PaperVocab/</code></span>
+            <a
+              id="open-drive-folder-link"
+              href="https://drive.google.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-indigo-600 font-semibold underline hover:text-indigo-800"
+            >
+              Mở trên Google Drive ↗
+            </a>
+          </div>
+          <p id="drive-sync-status-text" class="text-[11px] text-slate-500">
+            Tự động lưu mọi file PDF mới, API Key, Highlight, Ghi chú & Sổ từ vựng.
+          </p>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button
+            id="google-logout-btn"
+            type="button"
+            class="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold transition"
+          >
+            Ngắt kết nối
+          </button>
+          <button
+            id="manual-sync-drive-btn"
+            type="button"
+            class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm transition"
+          >
+            Đồng bộ ngay bây giờ
+          </button>
+        </div>
+      </div>
+
+      <p id="drive-modal-msg" class="is-hidden text-xs font-medium rounded-lg px-3 py-2"></p>
+    </div>
+  </div>
+
+  <!-- Google Identity Services (Đăng nhập Google OAuth2 chính thức) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- PDF.js v3.11.174 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- pdf-lib v1.17.1 (Xuất file PDF kèm Highlight & Sticky Note chuẩn Unicode) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+  <!-- Main Standalone App Logic -->
+  <script src="./app.js?v=11"></script>
+</body>
+</html>

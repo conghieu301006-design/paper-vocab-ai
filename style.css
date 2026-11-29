@@ -1,0 +1,235 @@
+/* Tiện ích ẩn tuyệt đối không xung đột với Tailwind Play CDN */
+.is-hidden {
+  display: none !important;
+}
+
+/* Khung trang PDF: Canvas -> Annotation Layer -> TextLayer -> Note Pins Layer */
+.pdf-page-wrapper {
+  position: relative;
+  scroll-margin-top: 68px;
+  background-color: #ffffff;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.06);
+  overflow: visible;
+}
+
+.pdf-page-wrapper canvas {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border-radius: 6px;
+}
+
+/* Lớp màu Highlight nằm dưới chữ với chế độ Multiply như bút dạ quang thật */
+.pdf-annotation-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  mix-blend-mode: multiply;
+}
+
+.pdf-highlight-rect {
+  position: absolute;
+  border-radius: 2px;
+  box-sizing: border-box;
+  transition: filter 0.12s ease, border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+/* Chế độ đóng khung viền mỏng dành cho Note (không tô màu nền) */
+.pdf-highlight-rect[data-color="none"] {
+  background-color: rgba(99, 102, 241, 0.03);
+  border: 1px solid rgba(79, 70, 229, 0.45);
+}
+
+.pdf-highlight-rect[data-color="yellow"] {
+  background-color: rgba(253, 224, 71, 0.52);
+}
+.pdf-highlight-rect[data-color="green"] {
+  background-color: rgba(134, 239, 172, 0.52);
+}
+.pdf-highlight-rect[data-color="blue"] {
+  background-color: rgba(147, 197, 253, 0.52);
+}
+.pdf-highlight-rect[data-color="pink"] {
+  background-color: rgba(249, 168, 212, 0.52);
+}
+
+/* Nếu vừa tô màu Highlight vừa có Note thì thêm viền mảnh tinh tế */
+.pdf-highlight-rect.has-note-border:not([data-color="none"]) {
+  border: 1px solid rgba(79, 70, 229, 0.42);
+}
+
+.pdf-highlight-rect.is-hovered {
+  border: 1px solid rgba(79, 70, 229, 0.85) !important;
+  box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.18);
+}
+
+.pdf-highlight-rect[data-color="none"].is-hovered {
+  background-color: rgba(99, 102, 241, 0.09);
+}
+
+/* Lớp văn bản PDF.js để bôi đen chữ mượt mà & đậm rõ như bôi đen văn bản Windows */
+.pdf-page-wrapper .textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  z-index: 3;
+  opacity: 1 !important;
+  mix-blend-mode: multiply;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
+.pdf-page-wrapper .textLayer span,
+.pdf-page-wrapper .textLayer br {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  cursor: text;
+}
+
+.pdf-page-wrapper .textLayer ::selection {
+  background: rgba(0, 120, 215, 0.44) !important;
+  color: transparent !important;
+}
+
+/* Lớp chứa các mẩu ghim Note & vùng tương tác nằm trên TextLayer tại đúng điểm neo nhỏ */
+.pdf-pins-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* Chấm ký hiệu siêu nhỏ & mờ nhẹ ở góc trên-phải của khung Note (không che chữ xung quanh) */
+.pdf-note-pin {
+  position: absolute;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border-radius: 9999px;
+  cursor: pointer;
+  border: none;
+  opacity: 0.55;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.pdf-note-pin:hover,
+.pdf-note-pin.is-hovered {
+  opacity: 0.95;
+  transform: translate(-50%, -50%) scale(1.45);
+}
+
+.pdf-note-pin.has-note {
+  background: #4f46e5;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+}
+
+.pdf-note-pin.only-highlight {
+  width: 5px;
+  height: 5px;
+  background: #94a3b8;
+  opacity: 0.3;
+}
+
+/* Thanh cuộn mảnh gọn gàng cho các khung nội dung dịch & ghi chú */
+.pv-scroll-box {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.pv-scroll-box::-webkit-scrollbar {
+  width: 6px;
+}
+
+.pv-scroll-box::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pv-scroll-box::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 9999px;
+}
+
+.pv-scroll-box::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
+
+.pv-dark-scroll::-webkit-scrollbar-thumb {
+  background-color: #475569;
+}
+
+.pv-dark-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #64748b;
+}
+
+/* Thẻ Note nổi hiện ra ở khoảng trống khi rê chuột vào mẩu Note */
+#note-hover-card {
+  animation: popoverFadeIn 0.1s ease-out;
+}
+
+#vocab-popover {
+  animation: popoverFadeIn 0.1s ease-out;
+}
+
+/* Tay cầm kéo to/nhỏ tùy ý ở góc dưới-phải của Tab dịch */
+.pv-resize-handle {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 2px;
+  color: #94a3b8;
+  z-index: 10;
+  touch-action: none;
+  transition: color 0.12s ease;
+}
+
+.pv-resize-handle:hover {
+  color: #4f46e5;
+}
+
+body.pv-resizing {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  cursor: nwse-resize !important;
+}
+
+body.pv-dragging {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  cursor: grabbing !important;
+}
+
+#popover-drag-header {
+  cursor: grab;
+  touch-action: none;
+}
+
+#popover-drag-header:active {
+  cursor: grabbing;
+}
+
+@keyframes popoverFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
